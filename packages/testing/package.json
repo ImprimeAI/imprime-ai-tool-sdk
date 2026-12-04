@@ -1,0 +1,27 @@
+{
+  "name": "@imprimeai/tool-testing",
+  "version": "0.1.0",
+  "description": "Suíte de contrato e asserts geométricos para testes de ferramentas.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "fixtures", "LICENSE"],
+  "dependencies": {"@imprimeai/tool-protocol": "workspace:^", "@imprimeai/tool-core": "workspace:^", "@imprimeai/tool-exporters": "workspace:^"},
+  "peerDependencies": {"jszip": "^3.10.1", "vitest": ">=4"},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ImprimeAI/imprime-ai-tool-sdk.git",
+    "directory": "packages/testing"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

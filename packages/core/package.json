@@ -1,0 +1,27 @@
+{
+  "name": "@imprimeai/tool-core",
+  "version": "0.1.0",
+  "description": "Definição de ferramentas, regras de visibilidade e runtime de Web Worker.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "LICENSE"],
+  "dependencies": {"@imprimeai/tool-protocol": "workspace:^"},
+  "peerDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ImprimeAI/imprime-ai-tool-sdk.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

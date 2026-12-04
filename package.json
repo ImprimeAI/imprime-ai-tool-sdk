@@ -1,0 +1,27 @@
+{
+  "name": "imprime-ai-tool-sdk",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.9.0",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -b packages/protocol packages/core packages/exporters packages/geometry packages/testing packages/cli",
+    "clean": "tsc -b --clean packages/protocol packages/core packages/exporters packages/geometry packages/testing packages/cli",
+    "test": "pnpm run build && vitest run",
+    "lint:dag": "node scripts/check-dag.mjs",
+    "check": "pnpm run lint:dag && pnpm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/opentype.js": "^1.3.10",
+    "@types/three": "^0.170.0",
+    "jszip": "^3.10.1",
+    "opentype.js": "^2.0.0",
+    "three": "^0.170.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

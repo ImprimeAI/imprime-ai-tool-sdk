@@ -1,0 +1,28 @@
+{
+  "name": "@imprimeai/tool-geometry",
+  "version": "0.1.0",
+  "description": "Helpers geométricos Three.js (texto, extrusão, formas, placas multicor).",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "LICENSE"],
+  "dependencies": {"@imprimeai/tool-protocol": "workspace:^", "@imprimeai/tool-exporters": "workspace:^"},
+  "peerDependencies": {"three": "^0.170.0", "opentype.js": "^2.0.0"},
+  "devDependencies": {"@imprimeai/tool-core": "workspace:^", "@imprimeai/tool-testing": "workspace:^"},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ImprimeAI/imprime-ai-tool-sdk.git",
+    "directory": "packages/geometry"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

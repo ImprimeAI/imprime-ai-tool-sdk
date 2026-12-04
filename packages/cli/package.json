@@ -1,0 +1,28 @@
+{
+  "name": "@imprimeai/tool-cli",
+  "version": "0.1.0",
+  "description": "CLI imprime-tool: validate, build e dev de ferramentas.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "LICENSE"],
+  "bin": { "imprime-tool": "./dist/bin.js" },
+  "dependencies": {"@imprimeai/tool-protocol": "workspace:^", "@imprimeai/tool-core": "workspace:^", "esbuild": "^0.25.0"},
+  "peerDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ImprimeAI/imprime-ai-tool-sdk.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

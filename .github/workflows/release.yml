@@ -1,0 +1,54 @@
+name: Release
+
+# Publica todos os pacotes @imprimeai/tool-* no GitHub Packages quando uma tag vX.Y.Z é enviada.
+# Versionamento em lockstep: a tag deve ser igual à versão de todos os pacotes.
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: sdk-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PNPM
+        uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          # Credencial na config de usuário: o pnpm 12 ignora ${VAR} no .npmrc do repositório.
+          registry-url: https://npm.pkg.github.com
+          scope: '@imprimeai'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Tag igual à versão de todos os pacotes
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          for pkg in packages/*/package.json; do
+            version=$(node -p "require('./$pkg').version")
+            if [ "$version" != "$expected" ]; then
+              echo "::error::$pkg está em $version, mas a tag é $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+
+      - name: DAG + build + testes
+        run: pnpm run check
+
+      - name: Publicar
+        run: pnpm -r --filter './packages/*' publish --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

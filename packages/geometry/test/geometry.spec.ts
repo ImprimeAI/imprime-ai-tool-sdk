@@ -1,0 +1,66 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { analyzeTriangles } from '@imprimeai/tool-exporters';
+import { readTestFont, runToolContractSuite } from '@imprimeai/tool-testing';
+import {
+  clearToolFontCache,
+  configureToolFonts,
+  createRoundedRectShape,
+  extrudeShapesToPositions,
+  loadToolFont,
+  registerToolFontBuffer,
+} from '../src/index.ts';
+import { plaqueTool } from './fixture-tool.ts';
+
+describe('fontes', () => {
+  afterAll(() => configureToolFonts(null));
+
+  it('sem origem configurada falha com mensagem clara', async () => {
+    configureToolFonts(null);
+    await expect(loadToolFont('sans')).rejects.toThrow(/configureToolFonts/);
+  });
+
+  it('carrega por fetchFontBuffer e faz cache', async () => {
+    let calls = 0;
+    configureToolFonts({
+      fetchFontBuffer: async (name) => {
+        calls += 1;
+        expect(name).toBe('LiberationSans-Bold.ttf');
+        return readTestFont('sans-bold');
+      },
+    });
+    const a = await loadToolFont('sans-bold');
+    const b = await loadToolFont('sans-bold');
+    expect(a).toBe(b);
+    expect(calls).toBe(1);
+  });
+
+  it('trata resposta HTML (fallback SPA) como fonte ausente', async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })) as typeof fetch;
+    try {
+      configureToolFonts({ baseUrl: 'https://example.invalid/fonts/' });
+      await expect(loadToolFont('sans')).rejects.toThrow(/resposta HTML/);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});
+
+describe('extrusão', () => {
+  it('retângulo arredondado extrudado é fechado', () => {
+    const positions = extrudeShapesToPositions(createRoundedRectShape(40, 20, 5), 3, { curveSegments: 12 });
+    const a = analyzeTriangles(positions);
+    expect(a.watertight).toBe(true);
+    expect(a.degenerateTriangles).toBe(0);
+    expect(a.size.z).toBeCloseTo(3, 3);
+  });
+});
+
+runToolContractSuite(plaqueTool, {
+  beforeAll: () => {
+    clearToolFontCache();
+    registerToolFontBuffer('sans-bold', readTestFont('sans-bold'));
+  },
+  cases: [{ name: 'sem furo e sem borda', values: { text: 'X', widthMm: 40, heightMm: 20, border: false, hole: false, holeMm: 4 } }],
+});

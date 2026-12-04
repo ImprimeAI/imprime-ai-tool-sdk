@@ -1,0 +1,99 @@
+# imprime-ai-tool-sdk
+
+SDK (MIT) para criar as ferramentas paramétricas 3D first-party do Imprime AI, que rodam em
+Web Worker (`parametric-module`) e são publicadas em `/tools-runtime/` sem rebuild do site.
+
+## Pacotes
+
+| Pacote | Função | Depende de |
+| :--- | :--- | :--- |
+| `@imprimeai/tool-protocol` | Tipos de manifesto/catálogo/schema, mensagens `imprimeai:tool:v1`, validadores em runtime, SemVer. Zero dependências. | — |
+| `@imprimeai/tool-core` | `defineParametricTool`, avaliador de `FieldVisibilityRule`, presets e `runParametricToolWorker` (requestId, cancelamento, progresso, transfer list). | protocol |
+| `@imprimeai/tool-exporters` | STL binário (escrita/leitura), `.3mf` multicor, `analyzeTriangles`. | protocol (peer `jszip`) |
+| `@imprimeai/tool-geometry` | Helpers Three.js: texto (opentype.js), extrusão, formas, placas multicor. Fontes configuradas pelo Host. | protocol, exporters (peers `three`, `opentype.js`) |
+| `@imprimeai/tool-testing` | `runToolContractSuite`, `assertWatertightStl`, `assertGroundedZ0`, `assertValid3mf`, fonte de teste. | protocol, core, exporters (peer `vitest`) |
+| `@imprimeai/tool-cli` | Binário `imprime-tool`: `validate`, `build`, `dev`. | protocol, core |
+
+O grafo é unidirecional e verificado por `pnpm run lint:dag`. Nenhum pacote importa o `imprime-ai-ui`.
+Novos pacotes (`ui-tokens`, `openscad`, ponte `embed-app`) só entram quando uma ferramenta real precisar.
+
+## Estrutura de uma ferramenta
+
+```text
+manifest.json            # ToolManifestV1
+src/tool.ts              # export default defineParametricTool({ id, schema, presets, setup?, generate })
+src/worker.ts            # runParametricToolWorker(tool)
+locales/{pt,en,es}.json  # todas as chaves usadas em schema/presets
+assets/                  # opcional
+```
+
+Regras de visibilidade são declarativas (serializáveis entre Worker e Host):
+
+```ts
+visibleWhen: { op: 'all', rules: [{ op: 'neq', field: 'shape', value: 'circle' }, { op: 'truthy', field: 'holeEnabled' }] }
+```
+
+Fontes: no `setup(host)`, chame `configureToolFonts({ baseUrl: host.fontsBaseUrl })`. Em testes,
+`registerToolFontBuffer('sans-bold', readTestFont('sans-bold'))`.
+
+## CLI
+
+```bash
+imprime-tool validate [pasta]                      # manifest + paridade pt/en/es + chaves do schema
+imprime-tool build [pasta] [--out dist]            # dist/tools-runtime/<id>/<versão>/ + SHA256SUMS
+imprime-tool dev [pasta] --fonts ../imprime-ai-ui/public/fonts [--port 5178]
+```
+
+O `dev` sobe um Host mínimo em `http://127.0.0.1:5178` (só loopback), com rebuild automático,
+formulário com regras de visibilidade, presets, cancelamento, timeout com `worker.terminate()` e download do STL/3MF.
+
+## Instalação (GitHub Packages)
+
+O `.npmrc` do repositório consumidor tem **apenas** o escopo:
+
+```ini
+@imprimeai:registry=https://npm.pkg.github.com
+```
+
+A credencial fica na configuração de **usuário**: o pnpm 12 ignora `${VAR}` em credenciais de `.npmrc` do repositório.
+
+- **CI:** `actions/setup-node@v4` com `registry-url: https://npm.pkg.github.com` e `scope: '@imprimeai'`, `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` e `permissions: packages: read`.
+- **Local:** `~/.npmrc` com `//npm.pkg.github.com/:_authToken=<token classic só com read:packages>`.
+
+## Desenvolvimento local sem publicar
+
+Ambiente: `nix develop` (Node 22 + pnpm 12.9.0). Na raiz do SDK: `pnpm install && pnpm run check`.
+
+**Método A — link direto (iteração rápida).** No `pnpm-workspace.yaml` do repo consumidor (não commitar):
+
+```yaml
+overrides:
+  '@imprimeai/tool-protocol': 'link:../imprime-ai-tool-sdk/packages/protocol'
+  '@imprimeai/tool-core': 'link:../imprime-ai-tool-sdk/packages/core'
+  # ...demais pacotes usados
+```
+
+Rode `pnpm run build` no SDK após cada mudança (ou `pnpm exec tsc -b -w packages/*`). Atenção: em `link:`
+as dependências peer (`three`) podem resolver pela cópia do SDK. Use o método B para a validação final.
+
+**Método B — tarballs (simulação fiel da publicação).**
+
+```bash
+pnpm -r --filter './packages/*' pack --pack-destination /tmp/sdk-packs
+```
+
+No consumidor, use `overrides` no `pnpm-workspace.yaml` apontando para `file:/tmp/sdk-packs/imprimeai-tool-<pkg>-<versão>.tgz`.
+No pnpm 12, `overrides` no `package.json` é ignorado. Não commite o lockfile resultante.
+
+## Release
+
+Versionamento em lockstep. Atualize `version` em todos os `packages/*/package.json`, faça commit e
+envie a tag `vX.Y.Z`. O workflow `release.yml` valida tag × versões, roda `check` e publica com `GITHUB_TOKEN`.
+
+> Todo pacote **novo** nasce **privado** no GitHub Packages. Na primeira publicação, um owner da org deve
+> torná-lo público (*Package settings → Change visibility*) para que repositórios de outros owners possam instalá-lo.
+
+## Licença
+
+MIT. `packages/testing/fixtures/fonts/LiberationSans-Bold.ttf` é distribuída sob SIL OFL 1.1
+(ver `LICENSE-LiberationFonts.txt` no mesmo diretório).
