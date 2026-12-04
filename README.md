@@ -87,7 +87,7 @@ No pnpm 12, `overrides` no `package.json` é ignorado. Não commite o lockfile r
 
 ## Release
 
-Versionamento em lockstep. Atualize `version` em todos os `packages/*/package.json`, faça commit e
+Versionamento em lockstep. Workflows reutilizáveis são referenciados pela tag móvel `v1` (atualizada a cada release compatível). Atualize `version` em todos os `packages/*/package.json`, faça commit e
 envie a tag `vX.Y.Z`. O workflow `release.yml` valida tag × versões, roda `check` e publica com `GITHUB_TOKEN`.
 
 > Todo pacote **novo** nasce **privado** no GitHub Packages. Na primeira publicação, um owner da org deve
@@ -97,3 +97,9 @@ envie a tag `vX.Y.Z`. O workflow `release.yml` valida tag × versões, roda `che
 
 MIT. `packages/testing/fixtures/fonts/LiberationSans-Bold.ttf` é distribuída sob SIL OFL 1.1
 (ver `LICENSE-LiberationFonts.txt` no mesmo diretório).
+
+## Workflows reutilizáveis (`@v1`)
+
+- `reusable-tool-ci.yml`: install autenticado + `pnpm run check` do repo da ferramenta.
+- `reusable-tool-release.yml`: `imprime-tool validate` + `build` e GitHub Release `<id>-v<versão>` com tarball e `.sha256`.
+  Recusa versão já liberada. **Não** publica no OCI: isso é feito pelo `ImprimeAI/imprime-ai-tool-publisher`.

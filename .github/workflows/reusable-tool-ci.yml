@@ -1,0 +1,53 @@
+name: reusable-tool-ci
+
+# CI padrão de repositórios de ferramentas. Uso no repo da ferramenta:
+#
+#   jobs:
+#     ci:
+#       uses: ImprimeAI/imprime-ai-tool-sdk/.github/workflows/reusable-tool-ci.yml@v1
+#       permissions: { contents: read, packages: read }
+#
+# Convenção: o repo define o script "check" (lint + testes + imprime-tool validate).
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        description: Comando de verificação
+        type: string
+        default: pnpm run check
+      working-directory:
+        type: string
+        default: .
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ${{ inputs.working-directory }}/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+          # Credencial na config de usuário (o pnpm 12 ignora ${VAR} no .npmrc do repo).
+          registry-url: https://npm.pkg.github.com
+          scope: '@imprimeai'
+
+      - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: ${{ inputs.command }}

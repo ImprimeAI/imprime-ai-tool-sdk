@@ -1,0 +1,98 @@
+name: reusable-tool-release
+
+# Gera o artefato imutável de UMA versão de ferramenta e o anexa a um GitHub Release
+# com tag "<id>-v<versão>". Não tem credencial OCI e não altera o catálogo:
+# a publicação é feita depois pelo ImprimeAI/imprime-ai-tool-publisher, que puxa este Release.
+#
+#   jobs:
+#     release:
+#       uses: ImprimeAI/imprime-ai-tool-sdk/.github/workflows/reusable-tool-release.yml@v1
+#       with: { tool-dir: tools/keychains }
+#       permissions: { contents: write, packages: read }
+
+on:
+  workflow_call:
+    inputs:
+      tool-dir:
+        description: Pasta da ferramenta (contém manifest.json)
+        type: string
+        default: .
+    outputs:
+      tag:
+        description: Tag do Release criado
+        value: ${{ jobs.release.outputs.tag }}
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@imprimeai'
+
+      - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Metadados
+        id: meta
+        env:
+          TOOL_DIR: ${{ inputs.tool-dir }}
+        run: |
+          id=$(node -p "require('./$TOOL_DIR/manifest.json').id")
+          version=$(node -p "require('./$TOOL_DIR/manifest.json').version")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$id-v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Versão não pode ter sido liberada antes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG já existe. Faça bump da versão no manifest.json."
+            exit 1
+          fi
+
+      - name: Validar, testar e construir
+        env:
+          TOOL_DIR: ${{ inputs.tool-dir }}
+        run: |
+          pnpm exec imprime-tool validate "$TOOL_DIR"
+          pnpm exec imprime-tool build "$TOOL_DIR" --out "$RUNNER_TEMP/out"
+
+      - name: Empacotar
+        env:
+          ID: ${{ steps.meta.outputs.id }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          cd "$RUNNER_TEMP/out/tools-runtime/$ID/$VERSION"
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='2000-01-01 00:00Z' \
+            -czf "$RUNNER_TEMP/$TAG.tgz" .
+          cd "$RUNNER_TEMP"
+          sha256sum "$TAG.tgz" > "$TAG.tgz.sha256"
+          cat "$TAG.tgz.sha256"
+
+      - name: Criar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP/$TAG.tgz" "$RUNNER_TEMP/$TAG.tgz.sha256" \
+            --target "$GITHUB_SHA" --title "$TAG" \
+            --notes "Artefato imutável gerado por imprime-tool build. Publicação: ImprimeAI/imprime-ai-tool-publisher."
