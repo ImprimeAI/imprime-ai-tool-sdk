@@ -18,10 +18,42 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw createOpenScadAbortError();
 }
 
+// Cache LRU de placas por script (mesma regra do imprime-ai-ui: só scripts sem arquivos virtuais).
+const MAX_CACHE_ENTRIES = 16;
+const plateCache = new Map<string, GeneratedPlate[]>();
+
+function buildCacheKey(scadCode: string, options: CompileScadToPlatesOptions): string {
+  return [
+    scadCode,
+    options.entryModule ?? '',
+    options.multiPlate ? 'multi' : 'single',
+    options.baseFileName ?? '',
+    (options.plateLabels ?? []).join('|'),
+    options.modelName ?? '',
+  ].join('::');
+}
+
+function clonePlate(plate: GeneratedPlate): GeneratedPlate {
+  return {
+    name: plate.name,
+    fileName: plate.fileName,
+    stlBuffer: plate.stlBuffer.slice(0),
+    threeMfBuffer: plate.threeMfBuffer ? plate.threeMfBuffer.slice(0) : undefined,
+    previewBuffer: plate.previewBuffer ? plate.previewBuffer.slice(0) : undefined,
+    previewFormat: plate.previewFormat,
+    detectedColors: plate.detectedColors ? [...plate.detectedColors] : undefined,
+  };
+}
+
+/** Esvazia o cache de placas (ex.: em testes). */
+export function clearScadPlateCache(): void {
+  plateCache.clear();
+}
+
 /**
  * Compila um script OpenSCAD em placas prontas para o estúdio e o /print (STL, 3MF colorido,
- * preview OFF e cores). Port de compileToolScadToPlates do imprime-ai-ui; o cache LRU de lá só
- * vale para scripts sem arquivos virtuais e entra quando houver consumidor.
+ * preview OFF e cores). Port de compileToolScadToPlates do imprime-ai-ui, com o mesmo cache LRU
+ * (16 entradas) para scripts sem arquivos virtuais. Cada chamada devolve cópias dos buffers.
  */
 export async function compileScadToPlates(
   client: OpenScadClient,
@@ -29,6 +61,13 @@ export async function compileScadToPlates(
   options: CompileScadToPlatesOptions = {},
 ): Promise<GeneratedPlate[]> {
   throwIfAborted(options.signal);
+  const cacheKey = options.virtualFiles?.length ? null : buildCacheKey(scadCode, options);
+  const cached = cacheKey ? plateCache.get(cacheKey) : undefined;
+  if (cacheKey && cached) {
+    plateCache.delete(cacheKey);
+    plateCache.set(cacheKey, cached);
+    return cached.map(clonePlate);
+  }
   const baseName = options.modelName?.trim() || 'Modelo 3D';
   const baseSlug = (options.baseFileName?.trim() || 'modelo-3d').replace(/\.3mf$/i, '');
 
@@ -65,6 +104,13 @@ export async function compileScadToPlates(
       previewFormat: 'OFF',
       detectedColors: extractOffHexColors(preview.buffer),
     });
+  }
+  if (cacheKey) {
+    plateCache.set(cacheKey, plates.map(clonePlate));
+    if (plateCache.size > MAX_CACHE_ENTRIES) {
+      const oldest = plateCache.keys().next().value;
+      if (oldest !== undefined) plateCache.delete(oldest);
+    }
   }
   return plates;
 }

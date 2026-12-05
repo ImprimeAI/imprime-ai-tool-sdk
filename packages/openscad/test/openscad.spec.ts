@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   OpenScadClient,
+  clearScadPlateCache,
+  configureOpenScad,
+  getOpenScadClient,
   compileScadToPlates,
   normalizeVirtualFilePath,
   resolveAllPrintPlateViews,
@@ -202,5 +205,43 @@ describe('compileScadToPlates', () => {
     expect(plates[0]!.previewFormat).toBe('OFF');
     expect(plates[0]!.detectedColors).toEqual(['#7C3AED']);
     expect(new Uint8Array(plates[0]!.threeMfBuffer!).slice(0, 2)).toEqual(new Uint8Array([0x50, 0x4b]));
+  });
+
+  it('cache LRU: repete o script sem compilar de novo e devolve cópias; arquivos virtuais não usam cache', async () => {
+    clearScadPlateCache();
+    let compiles = 0;
+    const c = client(() => {
+      compiles += 1;
+      return { outputBuffer: off() };
+    });
+    const a = await compileScadToPlates(c, 'cube(1);', { modelName: 'caixa' });
+    const b = await compileScadToPlates(c, 'cube(1);', { modelName: 'caixa' });
+    expect(compiles).toBe(1);
+    expect(b[0]!.stlBuffer).not.toBe(a[0]!.stlBuffer);
+    expect(new Uint8Array(b[0]!.stlBuffer)).toEqual(new Uint8Array(a[0]!.stlBuffer));
+    await compileScadToPlates(c, 'cube(1);', { modelName: 'caixa', virtualFiles: [{ path: 'a.stl', data: 'x' }] });
+    await compileScadToPlates(c, 'cube(1);', { modelName: 'caixa', virtualFiles: [{ path: 'a.stl', data: 'x' }] });
+    expect(compiles).toBe(3);
+    clearScadPlateCache();
+    await compileScadToPlates(c, 'cube(1);', { modelName: 'caixa' });
+    expect(compiles).toBe(4);
+  });
+});
+
+describe('configureOpenScad', () => {
+  it('cria o cliente a partir do contexto do Host e encerra o anterior ao reconfigurar', async () => {
+    configureOpenScad(null);
+    expect(() => getOpenScadClient()).toThrow(/openscadWorkerUrl/);
+    const first = client(() => ({ outputBuffer: off() }));
+    configureOpenScad(first);
+    expect(getOpenScadClient()).toBe(first);
+    await first.compileToOff('cube(1);');
+    expect(first.hasWorker).toBe(true);
+    configureOpenScad({ openscadWorkerUrl: 'https://host.test/openscad/openscad-worker.mjs' });
+    expect(first.hasWorker).toBe(false);
+    expect(getOpenScadClient()).toBeInstanceOf(OpenScadClient);
+    expect(getOpenScadClient()).not.toBe(first);
+    configureOpenScad({});
+    expect(() => getOpenScadClient()).toThrow(/openscadWorkerUrl/);
   });
 });
