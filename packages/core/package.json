@@ -1,6 +1,6 @@
 {
   "name": "@imprimeai/tool-core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Definição de ferramentas, regras de visibilidade e runtime de Web Worker.",
   "license": "MIT",
   "type": "module",

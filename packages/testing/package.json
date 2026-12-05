@@ -1,6 +1,6 @@
 {
   "name": "@imprimeai/tool-testing",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Suíte de contrato e asserts geométricos para testes de ferramentas.",
   "license": "MIT",
   "type": "module",

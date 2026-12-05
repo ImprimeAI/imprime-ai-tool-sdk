@@ -1,6 +1,6 @@
 {
   "name": "@imprimeai/tool-geometry",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Helpers geométricos Three.js (texto, extrusão, formas, placas multicor).",
   "license": "MIT",
   "type": "module",

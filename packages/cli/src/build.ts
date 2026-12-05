@@ -3,8 +3,12 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { build as esbuild, type BuildOptions } from 'esbuild';
 import { TOOL_LOCALES } from '@imprimeai/tool-protocol';
+import { collectBundledPackages, formatThirdPartyLicenses } from './licenses.js';
 import { CliError, sha256File, type ToolProject } from './project.js';
 import { validateProject } from './validate.js';
+
+/** Arquivo com as licenças dos pacotes de terceiros embutidos no bundle. */
+export const THIRD_PARTY_LICENSES_FILE = 'THIRD_PARTY_LICENSES.txt';
 
 /** Limite por arquivo do bundle (o maior arquivo de ferramenta hoje fica bem abaixo disso). */
 export const MAX_BUNDLE_FILE_BYTES = 8 * 1024 * 1024;
@@ -21,6 +25,7 @@ export function workerBuildOptions(project: ToolProject, outfile: string): Build
   return {
     entryPoints: [project.workerSource],
     outfile,
+    absWorkingDir: project.dir,
     bundle: true,
     format: 'esm',
     platform: 'browser',
@@ -59,7 +64,13 @@ export async function buildProject(dir = '.', outDirArg?: string): Promise<Build
   await rm(versionDir, { recursive: true, force: true });
   await mkdir(versionDir, { recursive: true });
 
-  await esbuild(workerBuildOptions(project, join(versionDir, entry)));
+  const built = await esbuild({ ...workerBuildOptions(project, join(versionDir, entry)), metafile: true });
+  // Licenças de terceiros: comentários @license nem sempre existem (ex.: opentype.js),
+  // então o texto vem do LICENSE de cada pacote que entrou no bundle.
+  const bundled = collectBundledPackages(built.metafile, project.dir);
+  if (bundled.length > 0) {
+    await writeFile(join(versionDir, THIRD_PARTY_LICENSES_FILE), formatThirdPartyLicenses(entry, bundled));
+  }
   await cp(join(project.dir, 'manifest.json'), join(versionDir, 'manifest.json'));
   for (const locale of TOOL_LOCALES) {
     const rel = project.manifest.locales[locale];

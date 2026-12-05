@@ -44,6 +44,10 @@ imprime-tool build [pasta] [--out dist]            # dist/tools-runtime/<id>/<ve
 imprime-tool dev [pasta] --fonts ../imprime-ai-ui/public/fonts [--port 5178]
 ```
 
+O `build` também gera `THIRD_PARTY_LICENSES.txt` com a licença e o texto LICENSE/NOTICE de cada pacote de
+`node_modules` embutido no bundle e das dependências declaradas dele (dists pré-empacotados, como o jszip,
+embutem pako e outros sem aparecer no metafile). Comentários `@license` continuam em `<entry>.LEGAL.txt`.
+
 O `dev` sobe um Host mínimo em `http://127.0.0.1:5178` (só loopback), com rebuild automático,
 formulário com regras de visibilidade, presets, cancelamento, timeout com `worker.terminate()` e download do STL/3MF.
 

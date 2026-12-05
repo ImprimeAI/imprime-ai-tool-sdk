@@ -1,10 +1,10 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { TOOL_CHANNEL, type WorkerToHostMessage } from '@imprimeai/tool-protocol';
-import { buildProject, startDevServer, validateProject } from '../src/index.ts';
+import { buildProject, startDevServer, THIRD_PARTY_LICENSES_FILE, validateProject } from '../src/index.ts';
 
 const FIXTURE = fileURLToPath(new URL('./fixtures/sample-tool', import.meta.url));
 const tmpRoots: string[] = [];
@@ -78,6 +78,49 @@ describe('imprime-tool build', () => {
     expect(received[0], JSON.stringify(received)).toMatchObject({ type: 'ready', toolId: 'sample-cube' });
     const res = received.find((m) => m.type === 'result');
     expect(res && res.type === 'result' && res.output.plates[0]!.stlBuffer.byteLength).toBe(84 + 12 * 50);
+  });
+});
+
+describe('imprime-tool build: licenças de terceiros', () => {
+  it('gera THIRD_PARTY_LICENSES.txt com o LICENSE de cada pacote de node_modules embutido', async () => {
+    const dir = copyFixture();
+    // Dependência falsa no layout do pnpm, sem comentário @license no código.
+    const pkgDir = join(dir, 'node_modules/.pnpm/fake-geo@2.1.0/node_modules/fake-geo');
+    mkdirSync(join(pkgDir, 'lib'), { recursive: true });
+    writeFileSync(join(pkgDir, 'package.json'), JSON.stringify({ name: 'fake-geo', version: '2.1.0', license: 'MIT', main: 'lib/index.js', dependencies: { 'fake-zlib': '^1.0.0' } }));
+    // Dependência embutida no dist do fake-geo (não aparece no metafile), irmã no layout do pnpm.
+    const zlibDir = join(dir, 'node_modules/.pnpm/fake-geo@2.1.0/node_modules/fake-zlib');
+    mkdirSync(zlibDir, { recursive: true });
+    writeFileSync(join(zlibDir, 'package.json'), JSON.stringify({ name: 'fake-zlib', version: '1.0.4', license: '(MIT AND Zlib)' }));
+    writeFileSync(join(zlibDir, 'LICENSE'), 'Copyright (c) Fake Zlib');
+    writeFileSync(join(pkgDir, 'lib/package.json'), JSON.stringify({ type: 'commonjs' })); // package.json interno sem "name"
+    writeFileSync(join(pkgDir, 'lib/index.js'), 'exports.k = 3;');
+    writeFileSync(join(pkgDir, 'LICENSE'), 'MIT License\n\nCopyright (c) Fake Geo Authors');
+    symlinkSync(pkgDir, join(dir, 'node_modules/fake-geo'), 'dir'); // como o pnpm faz
+    const toolPath = join(dir, 'src/tool.ts');
+    writeFileSync(toolPath, readFileSync(toolPath, 'utf8').replace(
+      "import { createAbortError",
+      "import { k } from 'fake-geo';\nexport const K = k;\nimport { createAbortError",
+    ).replace('stlBuffer: cubeStl(Number(values.size))', 'stlBuffer: cubeStl(Number(values.size) + K * 0)'));
+
+    const out = mkdtempSync(join(tmpdir(), 'imprime-tool-lic-'));
+    tmpRoots.push(out);
+    const result = await buildProject(dir, out);
+    const file = join(result.versionDir, THIRD_PARTY_LICENSES_FILE);
+    expect(existsSync(file)).toBe(true);
+    const text = readFileSync(file, 'utf8');
+    expect(text).toContain('- fake-geo@2.1.0 (MIT)');
+    expect(text).toContain('Copyright (c) Fake Geo Authors');
+    expect(text).toContain('- fake-zlib@1.0.4 (MIT AND Zlib)');
+    expect(text).toContain('Copyright (c) Fake Zlib');
+    expect(result.files.map((f) => f.path)).toContain(THIRD_PARTY_LICENSES_FILE); // entra no SHA256SUMS
+  });
+
+  it('não gera o arquivo quando o bundle não tem pacotes de node_modules', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'imprime-tool-nolic-'));
+    tmpRoots.push(out);
+    const result = await buildProject(FIXTURE, out);
+    expect(existsSync(join(result.versionDir, THIRD_PARTY_LICENSES_FILE))).toBe(false);
   });
 });
 
