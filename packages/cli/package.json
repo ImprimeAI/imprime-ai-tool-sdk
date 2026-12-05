@@ -1,6 +1,6 @@
 {
   "name": "@imprimeai/tool-cli",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "CLI imprime-tool: validate, build e dev de ferramentas.",
   "license": "MIT",
   "type": "module",
