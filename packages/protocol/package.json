@@ -1,6 +1,6 @@
 {
   "name": "@imprimeai/tool-protocol",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Contratos, mensagens e validadores em runtime das ferramentas Imprime AI (zero dependências).",
   "license": "MIT",
   "type": "module",

@@ -51,13 +51,15 @@ export function repairDegenerateTriangles(positions: Float32Array): RepairDegene
     }
     return id;
   };
-  // Aresta orientada a→b → triângulo dono.
+  // Aresta orientada a→b → triângulo dono (e quantos triângulos a usam: só troca em aresta 1:1).
   const edges = new Map<string, number>();
+  const uses = new Map<string, number>();
   const triIds = (t: number) => [vid(t, 0), vid(t, 1), vid(t, 2)] as const;
   const index = (t: number, add: boolean) => {
     const [a, b, c] = triIds(t);
     for (const [x, y] of [[a, b], [b, c], [c, a]] as const) {
       const key = `${x},${y}`;
+      uses.set(key, (uses.get(key) ?? 0) + (add ? 1 : -1));
       if (add) edges.set(key, t);
       else if (edges.get(key) === t) edges.delete(key);
     }
@@ -95,6 +97,8 @@ export function repairDegenerateTriangles(positions: Float32Array): RepairDegene
       const [ia, , ic] = order.map((k) => tid[k]!) as [number, number, number];
       const u = edges.get(`${ia},${ic}`);
       if (u === undefined || u === t || !alive[u]) continue;
+      // Aresta não-manifold (corpos encostados): não há vizinho inequívoco.
+      if (uses.get(`${ia},${ic}`) !== 1 || uses.get(`${ic},${ia}`) !== 1) continue;
       const uid = triIds(u);
       const ku = uid.indexOf(ia);
       const kd = (ku + 2) % 3; // u = (A, C, D) na ordem cíclica

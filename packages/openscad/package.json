@@ -1,6 +1,6 @@
 {
   "name": "@imprimeai/tool-openscad",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Capacidade OpenSCAD do Host para ferramentas: cliente do Worker OpenSCAD (instância própria), detecção de mesas mw_plate_N e conversão para placas. Não empacota o OpenSCAD.",
   "license": "MIT",
   "type": "module",

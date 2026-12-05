@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as opentypeModule from 'opentype.js';
 import type { Font as OpenTypeFont } from 'opentype.js';
 import type { GeneratedPlate } from '@imprimeai/tool-protocol';
-import { meshGroupsTo3mf, positionsToBinaryStl } from '@imprimeai/tool-exporters';
+import { meshGroupsTo3mf, positionsToBinaryStl, repairDegenerateTriangles } from '@imprimeai/tool-exporters';
 
 export type ToolFontId = 'sans' | 'sans-bold' | 'sans-italic' | 'sans-bold-italic';
 
@@ -539,6 +539,11 @@ export async function buildToolPlateFromColorMeshes(input: {
   meshes: readonly ColorMeshInput[];
   modelName?: string;
   plateName?: string;
+  /**
+   * Corrige triângulos degenerados de junções em T nas coordenadas finais (após centralizar), com
+   * repairDegenerateTriangles. Desligado por padrão: as saídas existentes não mudam.
+   */
+  repairDegenerates?: boolean;
 }): Promise<GeneratedPlate> {
   const nonEmptyMeshes = input.meshes.filter(
     (m) => Math.floor(m.positions.length / 9) > 0,
@@ -549,7 +554,9 @@ export async function buildToolPlateFromColorMeshes(input: {
 
   const grounded = centerAndGroundPositions(nonEmptyMeshes.map((m) => m.positions));
   const groundedGroups = nonEmptyMeshes.map((mesh, idx) => ({
-    positions: grounded.parts[idx]!,
+    positions: input.repairDegenerates
+      ? repairDegenerateTriangles(grounded.parts[idx]!).positions
+      : grounded.parts[idx]!,
     hex: mesh.hex,
     name: mesh.name,
   }));

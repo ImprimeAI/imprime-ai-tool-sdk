@@ -1,6 +1,6 @@
 {
   "name": "@imprimeai/tool-ui-tokens",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Tokens visuais do imprime-ai-ui (preset Tailwind + CSS) para apps embed-app.",
   "license": "MIT",
   "type": "module",

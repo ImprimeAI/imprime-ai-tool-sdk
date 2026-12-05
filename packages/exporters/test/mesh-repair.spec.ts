@@ -51,4 +51,12 @@ describe('repairDegenerateTriangles', () => {
     expect(result).toMatchObject({ removed: 1, remaining: 0 });
     expect(Array.from(result.positions)).toEqual(closed);
   });
+
+  it('não troca arestas compartilhadas por mais de dois triângulos (corpos sobrepostos)', () => {
+    const one = tJunctionTetra();
+    const twice = new Float32Array([...one, ...one]);
+    const result = repairDegenerateTriangles(twice);
+    expect(result).toMatchObject({ flipped: 0, remaining: 2 });
+    expect(Array.from(result.positions)).toEqual(Array.from(twice));
+  });
 });
