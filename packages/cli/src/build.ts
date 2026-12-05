@@ -3,7 +3,13 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { build as esbuild, type BuildOptions } from 'esbuild';
 import { TOOL_LOCALES } from '@imprimeai/tool-protocol';
-import { collectBundledPackages, formatThirdPartyLicenses } from './licenses.js';
+import { buildEmbedApp } from './embed-build.js';
+import {
+  collectBundledPackages,
+  collectBundledPackagesFromFiles,
+  formatThirdPartyLicenses,
+  type BundledPackage,
+} from './licenses.js';
 import { CliError, sha256File, type ToolProject } from './project.js';
 import { validateProject } from './validate.js';
 
@@ -64,10 +70,16 @@ export async function buildProject(dir = '.', outDirArg?: string): Promise<Build
   await rm(versionDir, { recursive: true, force: true });
   await mkdir(versionDir, { recursive: true });
 
-  const built = await esbuild({ ...workerBuildOptions(project, join(versionDir, entry)), metafile: true });
   // Licenças de terceiros: comentários @license nem sempre existem (ex.: opentype.js),
   // então o texto vem do LICENSE de cada pacote que entrou no bundle.
-  const bundled = collectBundledPackages(built.metafile, project.dir);
+  let bundled: BundledPackage[];
+  if (project.manifest.kind === 'embed-app') {
+    const { moduleIds } = await buildEmbedApp(project, versionDir);
+    bundled = collectBundledPackagesFromFiles(moduleIds);
+  } else {
+    const built = await esbuild({ ...workerBuildOptions(project, join(versionDir, entry)), metafile: true });
+    bundled = collectBundledPackages(built.metafile, project.dir);
+  }
   if (bundled.length > 0) {
     await writeFile(join(versionDir, THIRD_PARTY_LICENSES_FILE), formatThirdPartyLicenses(entry, bundled));
   }
@@ -77,8 +89,9 @@ export async function buildProject(dir = '.', outDirArg?: string): Promise<Build
     await mkdir(dirname(join(versionDir, rel)), { recursive: true });
     await cp(join(project.dir, rel), join(versionDir, rel));
   }
+  // No embed-app os assets do app são do Vite (public/); assets/ é só para parametric-module.
   const assetsDir = join(project.dir, 'assets');
-  if (existsSync(assetsDir)) await cp(assetsDir, join(versionDir, 'assets'), { recursive: true });
+  if (project.manifest.kind !== 'embed-app' && existsSync(assetsDir)) await cp(assetsDir, join(versionDir, 'assets'), { recursive: true });
   const license = join(project.dir, 'LICENSE');
   if (existsSync(license)) await cp(license, join(versionDir, 'LICENSE.txt'));
 

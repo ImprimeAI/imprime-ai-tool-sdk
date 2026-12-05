@@ -57,10 +57,16 @@ function licenseString(raw: unknown): string {
  * e o texto dos arquivos LICENSE/NOTICE de cada um.
  */
 export function collectBundledPackages(metafile: Metafile, workingDir: string): BundledPackage[] {
+  return collectBundledPackagesFromFiles(Object.keys(metafile.inputs).map((input) => resolve(workingDir, input)));
+}
+
+/** Mesmo levantamento a partir de caminhos absolutos dos módulos embutidos (ex.: moduleIds do Rollup/Vite). */
+export function collectBundledPackagesFromFiles(files: Iterable<string>): BundledPackage[] {
   const roots = new Set<string>();
-  for (const input of Object.keys(metafile.inputs)) {
-    if (!input.includes('node_modules')) continue;
-    const root = findPackageRoot(resolve(workingDir, input));
+  for (const raw of files) {
+    const file = raw.split('?')[0]!;
+    if (!file.includes('node_modules') || file.startsWith('\0')) continue;
+    const root = findPackageRoot(file);
     if (root) roots.add(realpathSync(root));
   }
   const queue = [...roots];

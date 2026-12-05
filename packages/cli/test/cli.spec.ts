@@ -146,3 +146,50 @@ describe('imprime-tool dev', () => {
     }
   });
 });
+
+describe('embed-app', () => {
+  const EMBED = fileURLToPath(new URL('./fixtures/sample-embed', import.meta.url));
+
+  it('validate aceita o projeto Vite e exige index.html/vite.config', async () => {
+    expect((await validateProject(EMBED)).errors).toEqual([]);
+    const dir = mkdtempSync(join(fileURLToPath(new URL('./fixtures', import.meta.url)), '.tmp-'));
+    tmpRoots.push(dir);
+    cpSync(EMBED, dir, { recursive: true });
+    rmSync(join(dir, 'vite.config.mjs'));
+    expect((await validateProject(dir)).errors.join('\n')).toMatch(/vite\.config/);
+  });
+
+  it('build roda o Vite do projeto, gera caminhos relativos com SRI e SHA256SUMS', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'imprime-tool-embed-'));
+    tmpRoots.push(out);
+    const result = await buildProject(EMBED, out);
+    const paths = result.files.map((f) => f.path);
+    expect(paths).toEqual(expect.arrayContaining(['index.html', 'manifest.json', 'locales/pt.json']));
+    expect(paths.some((p) => /^assets\/.+\.js$/.test(p))).toBe(true);
+    expect(paths.some((p) => /^assets\/.+\.css$/.test(p))).toBe(true);
+    const html = readFileSync(join(result.versionDir, 'index.html'), 'utf8');
+    const script = /<script[^>]+src="(\.\/assets\/[^"]+\.js)"[^>]*>/.exec(html)!;
+    expect(script[0]).toMatch(/integrity="sha384-[A-Za-z0-9+/=]+"/);
+    expect(/<link[^>]+rel="stylesheet"[^>]+integrity="sha384-/.test(html)).toBe(true);
+    expect(html).not.toMatch(/(src|href)="\//);
+    // O hash do SRI confere com o arquivo publicado.
+    const { createHash } = await import('node:crypto');
+    const expected = createHash('sha384').update(readFileSync(join(result.versionDir, script[1]!))).digest('base64');
+    expect(script[0]).toContain(`sha384-${expected}`);
+  });
+
+  it('SRI recusa referências externas, absolutas ou fora da versão', async () => {
+    const { addSubresourceIntegrity } = await import('../src/embed-build.ts');
+    for (const bad of [
+      '<script type="module" src="https://cdn.test/x.js"></script>',
+      '<script type="module" src="/assets/x.js"></script>',
+      '<link rel="stylesheet" href="../fora.css">',
+      '<link rel="icon" href="https://cdn.test/i.png">',
+    ]) {
+      const dir = mkdtempSync(join(tmpdir(), 'imprime-tool-sri-'));
+      tmpRoots.push(dir);
+      writeFileSync(join(dir, 'index.html'), `<!doctype html><html><head>${bad}</head></html>`);
+      await expect(addSubresourceIntegrity(dir)).rejects.toThrow(/externo|absoluto|inexistente|fora/);
+    }
+  });
+});

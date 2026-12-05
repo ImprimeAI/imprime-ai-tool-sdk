@@ -1,0 +1,26 @@
+{
+  "name": "@imprimeai/tool-ui-tokens",
+  "version": "0.4.0",
+  "description": "Tokens visuais do imprime-ai-ui (preset Tailwind + CSS) para apps embed-app.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": ["*.css"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./tokens.css": "./css/tokens.css"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "css", "LICENSE"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ImprimeAI/imprime-ai-tool-sdk.git",
+    "directory": "packages/ui-tokens"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

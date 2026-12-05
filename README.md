@@ -8,14 +8,16 @@ Web Worker (`parametric-module`) e são publicadas em `/tools-runtime/` sem rebu
 | Pacote | Função | Depende de |
 | :--- | :--- | :--- |
 | `@imprimeai/tool-protocol` | Tipos de manifesto/catálogo/schema, mensagens `imprimeai:tool:v1`, validadores em runtime, SemVer. Zero dependências. | — |
-| `@imprimeai/tool-core` | `defineParametricTool`, avaliador de `FieldVisibilityRule`, presets e `runParametricToolWorker` (requestId, cancelamento, progresso, transfer list). | protocol |
-| `@imprimeai/tool-exporters` | STL binário (escrita/leitura), `.3mf` multicor, `analyzeTriangles`. | protocol (peer `jszip`) |
-| `@imprimeai/tool-geometry` | Helpers Three.js: texto (opentype.js), extrusão, formas, placas multicor. Fontes configuradas pelo Host. | protocol, exporters (peers `three`, `opentype.js`) |
+| `@imprimeai/tool-core` | `defineParametricTool`, avaliador de `FieldVisibilityRule`, presets, `runParametricToolWorker` (requestId, cancelamento, progresso, transfer list) e `createToolEmbedBridge` (lado do app `embed-app`). | protocol |
+| `@imprimeai/tool-exporters` | STL binário (escrita/leitura), `.3mf` multicor, `analyzeTriangles`, OFF → STL/3MF e leitor `.3mf` (`readThreeMfModel`: `fast-xml-parser`, sem DOMParser, com limites de tamanho, entradas, descompressão e razão de compressão; recusa DTD). | protocol, `fast-xml-parser` (peer `jszip`) |
+| `@imprimeai/tool-geometry` | Helpers Three.js: texto (opentype.js), extrusão, formas, placas multicor (fontes do Host); `loadMeshBuffer`/`loadMeshFile` (STL/3MF com a mesma montagem do ThreeMFLoader); `signedDistanceFieldFromMask`. | protocol, exporters (peers `three`, `opentype.js`) |
+| `@imprimeai/tool-openscad` | Capacidade OpenSCAD do Host: `OpenScadClient` (instância própria do Worker `openscadWorkerUrl`, um job por vez, cancelamento/timeout encerram só ela), `compileScadToPlates`, `scad-format`, detecção de `mw_plate_N`. Não empacota o OpenSCAD (GPL). | protocol, exporters |
+| `@imprimeai/tool-ui-tokens` | Preset Tailwind + `tokens.css` do design system do site e `applyHostTheme` para apps `embed-app`. | — |
 | `@imprimeai/tool-testing` | `runToolContractSuite`, `assertWatertightStl`, `assertGroundedZ0`, `assertValid3mf`, fonte de teste. | protocol, core, exporters (peer `vitest`) |
-| `@imprimeai/tool-cli` | Binário `imprime-tool`: `validate`, `build`, `dev`. | protocol, core |
+| `@imprimeai/tool-cli` | Binário `imprime-tool`: `validate`, `build`, `dev` (Worker e `embed-app`; o build do embed usa o Vite do projeto, grava SRI no `index.html` e gera `THIRD_PARTY_LICENSES.txt`). | protocol, core |
 
 O grafo é unidirecional e verificado por `pnpm run lint:dag`. Nenhum pacote importa o `imprime-ai-ui`.
-Novos pacotes (`ui-tokens`, `openscad`, ponte `embed-app`) só entram quando uma ferramenta real precisar.
+Pacotes novos só entram quando uma ferramenta real precisa (`openscad`, `ui-tokens` e a ponte `embed-app` vieram com o STL Splitter).
 
 ## Estrutura de uma ferramenta
 

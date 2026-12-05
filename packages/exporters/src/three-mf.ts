@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { linearRgbToHex, parseOffMesh } from './off-mesh.js';
 
 export interface ThreeMfExportOptions {
   modelName?: string;
@@ -275,6 +276,60 @@ ${partConfigsXml.join('\n')}
   });
 }
 
+
+/**
+ * Converte uma malha OFF (Z-up em mm) para um pacote .3MF colorido posicionado na mesa.
+ */
+export async function offBufferTo3mf(
+  buffer: ArrayBuffer,
+  options?: ThreeMfExportOptions,
+): Promise<ArrayBuffer> {
+  const parsed = parseOffMesh(buffer);
+  const { positions, colors, hasColors, triangleCount } = parsed;
+
+  const sx = resolveScaleFactor(options?.scale?.x);
+  const sy = resolveScaleFactor(options?.scale?.y);
+  const sz = resolveScaleFactor(options?.scale?.z);
+
+  const { shiftX, shiftY, shiftZ } = computeBoundsShift([{ positions }], sx, sy, sz);
+  const groupByHex = new Map<string, ColorMeshGroup>();
+
+  for (let t = 0; t < triangleCount; t += 1) {
+    const base = t * 9;
+    const hex =
+      hasColors && colors
+        ? linearRgbToHex(colors[base]!, colors[base + 1]!, colors[base + 2]!)
+        : DEFAULT_FALLBACK_HEX;
+
+    let group = groupByHex.get(hex);
+    if (!group) {
+      group = {
+        hex,
+        vertexMap: new Map<string, number>(),
+        verticesXml: [],
+        trianglesXml: [],
+      };
+      groupByHex.set(hex, group);
+    }
+
+    appendTrianglePositionsToGroup(
+      group,
+      positions,
+      base,
+      sx,
+      sy,
+      sz,
+      shiftX,
+      shiftY,
+      shiftZ,
+    );
+  }
+
+  const activeGroups = Array.from(groupByHex.values()).filter(
+    (g) => g.trianglesXml.length > 0,
+  );
+  return await buildThreeMfFromColorGroups(activeGroups, hasColors, options);
+}
 
 /**
  * Empacota grupos de malhas (Z-up em mm) com cores explícitas em um arquivo .3MF pronto para fatiamento.

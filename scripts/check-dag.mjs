@@ -11,6 +11,8 @@ const ALLOWED = {
   'tool-exporters': ['tool-protocol'],
   'tool-geometry': ['tool-protocol', 'tool-core', 'tool-exporters'],
   'tool-testing': ['tool-protocol', 'tool-core', 'tool-exporters'],
+  'tool-openscad': ['tool-protocol', 'tool-exporters'],
+  'tool-ui-tokens': [],
   'tool-cli': ['tool-protocol', 'tool-core'],
 };
 

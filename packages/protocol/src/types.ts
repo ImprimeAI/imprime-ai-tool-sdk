@@ -148,6 +148,11 @@ export interface ToolHostContext {
   maxBedMm: number;
   /** URL absoluta da pasta de fontes compartilhadas do Host (ex.: https://imprimeai.shop/fonts/). */
   fontsBaseUrl?: string;
+  /**
+   * URL absoluta do Worker OpenSCAD do Host (runtime compartilhado `openscad`). A ferramenta cria a
+   * PRÓPRIA instância (isolada do fluxo de modelos .scad de usuários); o WASM não é empacotado nela.
+   */
+  openscadWorkerUrl?: string;
 }
 
 // ---------------------------------------------------------------------------

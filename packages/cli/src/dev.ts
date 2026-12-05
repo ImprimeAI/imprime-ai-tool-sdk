@@ -12,6 +12,9 @@ const MIME: Record<string, string> = {
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
   '.wasm': 'application/wasm',
   '.ttf': 'font/ttf',
   '.woff2': 'font/woff2',
@@ -25,6 +28,8 @@ export interface DevOptions {
   port?: number;
   /** Pasta com LiberationSans-*.ttf servida em /fonts/ (ex.: ../imprime-ai-ui/public/fonts). */
   fontsDir?: string;
+  /** Pasta com openscad-worker.mjs + openscad.js servida em /openscad/ (ex.: ../imprime-ai-ui/public/openscad). */
+  openscadDir?: string;
 }
 
 /** Resolve caminho dentro de `root` sem permitir sair dele. */
@@ -48,8 +53,9 @@ async function sendFile(res: ServerResponse, path: string | null) {
   res.end(await readFile(path));
 }
 
-async function bundleClient(): Promise<string> {
-  const entry = fileURLToPath(new URL('./dev-host/client.js', import.meta.url));
+async function bundleClient(kind: string): Promise<string> {
+  const file = kind === 'embed-app' ? './dev-host/embed-client.js' : './dev-host/client.js';
+  const entry = fileURLToPath(new URL(file, import.meta.url));
   const result = await esbuild({
     entryPoints: [entry],
     bundle: true,
@@ -66,8 +72,10 @@ export async function startDevServer(options: DevOptions = {}) {
   const port = options.port ?? 5178;
   let current: BuildResult = await buildProject(options.dir ?? '.');
   let lastError: string | null = null;
-  const client = await bundleClient();
+  const isEmbed = current.project.manifest.kind === 'embed-app';
+  const client = await bundleClient(current.project.manifest.kind);
   const fontsDir = options.fontsDir ? resolve(options.fontsDir) : null;
+  const openscadDir = options.openscadDir ? resolve(options.openscadDir) : null;
   const { id, version } = current.project.manifest;
   const base = `/tools-runtime/${id}/${version}/`;
 
@@ -88,11 +96,14 @@ export async function startDevServer(options: DevOptions = {}) {
     };
   })();
   const watchers: FSWatcher[] = [];
-  for (const sub of ['src', 'locales', 'assets']) {
+  for (const sub of ['src', 'locales', 'assets', 'public']) {
     const p = join(current.project.dir, sub);
     if (existsSync(p)) watchers.push(watch(p, { recursive: true }, rebuild));
   }
   watchers.push(watch(join(current.project.dir, 'manifest.json'), rebuild));
+  if (isEmbed && existsSync(join(current.project.dir, 'index.html'))) {
+    watchers.push(watch(join(current.project.dir, 'index.html'), rebuild));
+  }
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
@@ -103,8 +114,9 @@ export async function startDevServer(options: DevOptions = {}) {
 <style>body{font:14px system-ui;margin:24px;color:#18181b;max-width:720px}form{display:grid;gap:10px;margin:16px 0}
 label{display:grid;gap:4px;color:#52525b}input,select,textarea{font:inherit;padding:6px 8px;border:1px solid #e4e4e7;border-radius:6px}
 button{font:inherit;padding:8px 12px;border-radius:6px;border:0;background:#7c3aed;color:#fff;margin-right:8px;cursor:pointer}
-button.secondary{background:#e4e4e7;color:#18181b}.status{color:#71717a}.warn{color:#b45309}h1{letter-spacing:-.02em}</style></head>
-<body>${lastError ? `<pre style="color:#b91c1c">${lastError.replace(/[<&]/g, '')}</pre>` : ''}<div id="app" data-base="${base}"></div>
+button.secondary{background:#e4e4e7;color:#18181b}.status{color:#71717a}.warn{color:#b45309}h1{letter-spacing:-.02em}
+${isEmbed ? 'body{max-width:none;margin:0}#app{display:flex;gap:16px;height:100vh}iframe.app{width:384px;height:100%;border:0;border-right:1px solid #e4e4e7}.side{padding:16px;overflow:auto;flex:1}.side button,.side select{margin:4px 8px 4px 0}' : ''}</style></head>
+<body>${lastError ? `<pre style="color:#b91c1c">${lastError.replace(/[<&]/g, '')}</pre>` : ''}<div id="app" data-base="${base}" data-openscad="${openscadDir ? 1 : 0}"></div>
 <script type="module" src="/__dev/client.js"></script></body></html>`);
         return;
       }
@@ -114,6 +126,10 @@ button.secondary{background:#e4e4e7;color:#18181b}.status{color:#71717a}.warn{co
       }
       if (url.pathname.startsWith('/tools-runtime/')) {
         await sendFile(res, safeJoin(resolve(current.outRoot), url.pathname));
+        return;
+      }
+      if (url.pathname.startsWith('/openscad/') && openscadDir) {
+        await sendFile(res, safeJoin(openscadDir, url.pathname.slice('/openscad'.length)));
         return;
       }
       if (url.pathname.startsWith('/fonts/') && fontsDir) {

@@ -10,7 +10,7 @@ const USAGE = `imprime-tool <comando> [pasta]
 Comandos:
   validate [pasta]                 Valida manifest, dicionários pt/en/es e chaves usadas no schema
   build [pasta] [--out dir]        Gera <out>/tools-runtime/<id>/<versão>/ + SHA256SUMS
-  dev [pasta] [--port n] [--fonts dir]
+  dev [pasta] [--port n] [--fonts dir] [--openscad dir]
                                    Dev-host local (127.0.0.1) com rebuild automático
 `;
 
@@ -21,6 +21,7 @@ async function main(): Promise<number> {
       out: { type: 'string' },
       port: { type: 'string' },
       fonts: { type: 'string' },
+      openscad: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -52,6 +53,7 @@ async function main(): Promise<number> {
         dir,
         port: values.port ? Number(values.port) : undefined,
         fontsDir: values.fonts,
+        openscadDir: values.openscad,
       });
       return await new Promise<number>(() => {}); // mantém o processo vivo
     }

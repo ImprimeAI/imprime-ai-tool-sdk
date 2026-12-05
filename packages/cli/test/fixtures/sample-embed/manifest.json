@@ -1,0 +1,18 @@
+{
+  "manifestSchemaVersion": 1,
+  "protocolVersion": "1.0.0",
+  "minHostVersion": "1.0.0",
+  "id": "sample-embed",
+  "version": "0.0.1",
+  "kind": "embed-app",
+  "entry": "index.html",
+  "category": "utilities",
+  "status": "beta",
+  "icon": "box",
+  "featuredInDrawer": false,
+  "recommendedMaterial": "PLA",
+  "supportsMulticolor": false,
+  "license": "MIT",
+  "capabilities": { "preview": true, "export": true, "cancel": true, "progress": false, "stateSnapshot": false },
+  "locales": { "pt": "locales/pt.json", "en": "locales/en.json", "es": "locales/es.json" }
+}

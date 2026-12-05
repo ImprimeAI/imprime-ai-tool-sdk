@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.9.0",
   "license": "MIT",
   "scripts": {
-    "build": "tsc -b packages/protocol packages/core packages/exporters packages/geometry packages/testing packages/cli",
+    "build": "tsc -b packages/protocol packages/core packages/exporters packages/geometry packages/openscad packages/ui-tokens packages/testing packages/cli",
     "clean": "tsc -b --clean packages/protocol packages/core packages/exporters packages/geometry packages/testing packages/cli",
     "test": "pnpm run build && vitest run",
     "lint:dag": "node scripts/check-dag.mjs",
@@ -19,6 +19,7 @@
     "opentype.js": "^2.0.0",
     "three": "^0.170.0",
     "typescript": "~6.0.0",
+    "vite": "^8.0.8",
     "vitest": "^5.1.1"
   },
   "engines": {

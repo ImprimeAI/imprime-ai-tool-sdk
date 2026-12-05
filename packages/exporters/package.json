@@ -1,6 +1,6 @@
 {
   "name": "@imprimeai/tool-exporters",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Exportadores STL/3MF e análise geométrica pura de malhas.",
   "license": "MIT",
   "type": "module",
@@ -14,7 +14,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": ["dist", "LICENSE"],
-  "dependencies": {"@imprimeai/tool-protocol": "workspace:^"},
+  "dependencies": {"@imprimeai/tool-protocol": "workspace:^", "fast-xml-parser": "^5.10.1"},
   "peerDependencies": {"jszip": "^3.10.1"},
   "repository": {
     "type": "git",
